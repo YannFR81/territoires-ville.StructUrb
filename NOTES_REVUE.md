@@ -30,7 +30,8 @@ Modèle d'entrée :
 - Relecture Gemini du correctif (pont n° 327) : bon, sauf l'export Markdown qui plantait avec une pente
   « infinie » (`_note_markdown` recalculait avec le texte "infinie" au lieu de `math.inf`). Test écrit d'abord
   (`test_export_tous_formats_pente_infinie`), puis corrigé ; suite 225 passed / 1 skipped.
-- À relire par Gemini : ce dernier correctif. À signaler : la docstring de `gel.py :: quantite_gel_sol_support` dit
+- Relecture Gemini de d400a13 (pont n° 329) : **branche `serveur-mcp` validée, prête pour la fusion**.
+- À signaler : la docstring de `gel.py :: quantite_gel_sol_support` dit
   « infinie (sol non gélif) » : c'est « très gélif » (calcul juste, libellé faux ; non modifié ici).
 
 ## 2026-12-15 — Claude — branche serveur-mcp : passage au socle MCP commun
