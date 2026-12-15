@@ -227,7 +227,10 @@ def _note_markdown(etude: EtudeUrb, donnees: dict) -> str:
     cat, mts = _catalogues(str(_dossier_catalogue()))
     e = donnees["entrees"]
     s = cat.structures[e["index"]]
-    res = dimensionner_etude(cat, mts, s, **{k: v for k, v in e.items() if k != "index"})
+    params = {k: v for k, v in e.items() if k != "index"}
+    if _pente_infinie(params.get("pente_sol_pourcent")):       # "infinie" dans le JSON, math.inf pour le moteur
+        params["pente_sol_pourcent"] = math.inf
+    res = dimensionner_etude(cat, mts, s, **params)
     return formater_note_calcul(etude, res, s)
 
 

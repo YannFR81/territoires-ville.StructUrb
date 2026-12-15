@@ -220,6 +220,14 @@ def test_pente_infinie_sol_tres_gelif():
     assert r["mesures"]["indice_gel_admissible_q1"] < outils.dimensionner(PARAMS)["mesures"]["indice_gel_admissible_q1"]
 
 
+def test_export_tous_formats_pente_infinie(tmp_path):
+    """Relecture Gemini (pont n° 327) : la note Markdown recalculait avec "infinie" (texte) au lieu de math.inf."""
+    r = outils.exporter({**PARAMS, "pente_sol_pourcent": "infinie"}, str(tmp_path), formats=list(outils.FORMATS))
+    assert len(r["fichiers"]) == len(outils.FORMATS)
+    note = (tmp_path / "etude.md").read_text(encoding="utf-8")
+    assert "Vérification au gel" in note and f"I_adm = {r['mesures']['indice_gel_admissible_q1']}" in note
+
+
 @pytest.mark.parametrize("pente, texte, type_sol", [
     (0.5, "0.5", 1), (0.4, "0.4", 2), (0.05, "0.05", 3), ("infinie", "Infinie", 1), (None, "Infinie", 1),
 ])
