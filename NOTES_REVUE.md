@@ -16,6 +16,18 @@ Modèle d'entrée :
 
 ---
 
+## 2026-12-15 — Claude — branche serveur-mcp : passage au socle MCP commun
+- Fait : décision de YannFR81, transmise par la session Giration : même structure de serveur MCP dans tous les
+  portages CEREMA. `structurb/serveur_mcp/` : `socle.py` recopié tel quel de Giration (d27ea53, socle 1.0.0,
+  empreinte vérifiée par `test_socle_copie_conforme`), `outils.py` (fonctions pures, sans `mcp`), `serveur.py`
+  (fiche `Logiciel`), `__main__.py`. SDK `mcp>=2,<3`. Outils renommés : `structures`, `stations`, `aide`,
+  `dimensionner`, `exporter` (désormais `dossier_sortie` + `nom` + `formats`, tout ou rien si un fichier existe),
+  `ouvrir_etude`, `calculer_etude` (+ `a_propos` du socle). Résultats : `mesures`, `alertes`, `rapport`, `fichiers`,
+  `donnees`. Pas de `verdict` (aucun verdict normatif inventé). `structurb.__version__` ajouté (testé égal à
+  pyproject). Doc : `docs/mcp.md` ; le README y renvoie. Remplace l'entrée ci-dessous pour la structure du code.
+- Vérifié : `tests/test_mcp.py` 26 cas ; suite 218 passed / 1 skipped (3.12 + mcp 2.3), 217 / 2 skipped (3.9).
+- À relire par Gemini : nouvelle version de la branche.
+
 ## 2026-12-15 — Claude — branche serveur-mcp (partie de main)
 - Fait : serveur MCP `structurb/serveur_mcp.py` (SDK officiel `mcp`, 1.x FastMCP ou 2.x MCPServer, stdio, sans Qt).
   Outils : `lister_structures`, `lister_stations`, `aide`, `dimensionner`, `exporter` (html, dxf, markdown, json, urb ;
@@ -26,7 +38,7 @@ Modèle d'entrée :
 - Correspondances `.urb` → paramètres relevées dans le VB6 : PF 1/2/3/4 = PF1/PF2/PF3/**PF2+** (`DonnerIndicePF`),
   station en base 1 (`ComboStation.ListIndex + 1`), agglo 0/1/2, coef. a 0,12 = forme non traitée,
   pente non numérique = sol non gélif, structure retrouvée par `num_index` (`OuvrirEtude`).
-- Vérifié : `tests/test_serveur_mcp.py` (30 cas, dont aller-retour `.urb` et dialogue stdio réel) ;
+- Vérifié (première version, remplacée) : `tests/test_serveur_mcp.py` (30 cas, dont aller-retour `.urb` et dialogue stdio réel) ;
   suite complète 222 passed / 1 skipped (Python 3.12 + mcp 2.3), 221 / 2 skipped (Python 3.9 sans mcp) ;
   tests du serveur aussi verts avec mcp 1.30. Aucun cas de référence modifié.
 - En suspens : la branche part de `main`, sans les validations de `gemini/charte-v1-calculs` (non fusionnée) ;

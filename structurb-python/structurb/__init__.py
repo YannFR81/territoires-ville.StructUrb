@@ -1,5 +1,7 @@
 """Paquet structurb — portage Python de Struct-Urb (CERTU / CEREMA)."""
 
+__version__ = "2.0.0"  # tenir égal à la version de pyproject.toml
+
 from .catalogue import (
     ENTETE_MTS,
     ENTETE_STR_V200,

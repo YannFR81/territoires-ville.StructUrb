@@ -10,7 +10,7 @@ Portage Python fidèle du moteur de calcul de **Struct-Urb** (CERTU / CEREMA), l
 - `structurb.epaisseur` : `ne_theorique_et_indice`, `epaisseur_possible`, `rechercher_epaisseur` (Q1/Q2), option `epaisseurs_pour_gel(..., fidele_vb6=True|False)`.
 - `structurb.etude` : orchestrateur complet `dimensionner_etude`, filtrage `structures_compatibles`, `compositions_surface_compatibles`.
 - `structurb.urb` : lecture/écriture des fichiers d'étude `*.urb` (`lire_urb`, `ecrire_urb`) et génération de note de calcul Markdown (`formater_note_calcul`).
-- `structurb.serveur_mcp` : serveur MCP (stdio) pour piloter le moteur depuis un assistant IA (voir plus bas).
+- `structurb.serveur_mcp` : serveur MCP (stdio) pour piloter le moteur depuis un assistant IA ([docs/mcp.md](docs/mcp.md)).
 
 ## Exemple rapide
 
@@ -81,83 +81,10 @@ grâce à [Pyodide](https://pyodide.org) (version figée, chargée depuis Intern
 
 ## Serveur MCP (Claude, Antigravity et autres assistants)
 
-`structurb.serveur_mcp` expose le moteur de calcul en [MCP](https://modelcontextprotocol.io) (transport stdio,
-sans interface graphique) : un assistant IA peut dimensionner une chaussée, ouvrir une étude `.urb` et écrire la
-note ou la coupe. Il repose sur le SDK Python officiel `mcp` (versions 1.x et 2.x), qui demande Python 3.10 ou plus.
-
-```bash
-cd structurb-python
-pip install ".[mcp]"           # ou : pip install mcp
-python -m structurb.serveur_mcp  # le serveur attend un client MCP sur stdin / stdout
-```
-
-Outils :
-
-| Outil | Rôle |
-| --- | --- |
-| `lister_structures` | structures du catalogue CERTU (index, abrégé, famille, plage de NE, types de voie) |
-| `lister_stations` | 84 stations météo et indices de gel HE / HRNE / HC |
-| `aide` | aide du logiciel d’origine et documentation du portage |
-| `dimensionner` | calcul complet (trafic, CAM, NE, épaisseurs Q1 / Q2, gel), JSON `structurb-note/1` et résumé |
-| `exporter` | écrit la note HTML, la coupe DXF, la note Markdown, le JSON ou l’étude `.urb` |
-| `ouvrir_etude` | lit un fichier `.urb` et rend les paramètres de calcul correspondants |
-| `calculer_etude` | ouvre un `.urb` et le dimensionne |
-
-Les paramètres de `dimensionner` et `exporter` sont ceux de la page autonome (`type_voie`, `structure` ou `index`,
-`trafic_initial_pl`, `plate_forme`, `station`, `pente_sol_pourcent`, etc.), plus `cam` pour imposer un CAM.
-`exporter` et `ouvrir_etude` demandent un **chemin absolu** ; l’extension doit correspondre au format
-(`.html`, `.dxf`, `.md`, `.json`, `.urb`) et **un fichier existant n’est remplacé qu’avec `ecraser: true`**.
-Le PDF n’est pas produit directement : imprimer la note HTML (mise en page A4).
-
-Les catalogues `Certu.str` et `Certu.mts` sont cherchés dans le dossier courant puis à la racine du dépôt ;
-la variable d’environnement `STRUCTURB_CATALOGUE` permet d’indiquer leur dossier.
-
-### Déclarer le serveur
-
-Claude Code, Claude Desktop (`claude_desktop_config.json`) et Antigravity (`mcp_config.json`, menu
-*MCP Servers › Manage MCP Servers › View raw config*) utilisent le même bloc `mcpServers`. Adapter les chemins :
-`command` désigne un Python 3.10+ où `mcp` est installé.
-
-```json
-{
-  "mcpServers": {
-    "structurb": {
-      "command": "C:\\chemin\\vers\\python.exe",
-      "args": ["-m", "structurb.serveur_mcp"],
-      "env": {
-        "PYTHONPATH": "D:\\chemin\\vers\\territoires-ville.StructUrb\\structurb-python",
-        "STRUCTURB_CATALOGUE": "D:\\chemin\\vers\\territoires-ville.StructUrb"
-      }
-    }
-  }
-}
-```
-
-Si le paquet est installé (`pip install ".[mcp]"`), `PYTHONPATH` est inutile ; la commande `structurb-mcp`
-remplace aussi `python -m structurb.serveur_mcp`.
-
-Avec [uv](https://docs.astral.sh/uv/), sans rien installer dans un Python existant :
-
-```json
-{
-  "mcpServers": {
-    "structurb": {
-      "command": "uv",
-      "args": ["run", "--no-project", "--python", "3.12", "--with", "mcp", "--directory",
-               "D:\\chemin\\vers\\territoires-ville.StructUrb\\structurb-python",
-               "python", "-m", "structurb.serveur_mcp"]
-    }
-  }
-}
-```
-
-Dans Claude Code, la même déclaration peut se faire en ligne de commande (portée utilisateur) :
-
-```bash
-claude mcp add structurb --scope user --env STRUCTURB_CATALOGUE="D:\chemin\vers\territoires-ville.StructUrb" -- uv run --no-project --python 3.12 --with mcp --directory "D:\chemin\vers\territoires-ville.StructUrb\structurb-python" python -m structurb.serveur_mcp
-```
-
-Redémarrer ensuite le client (ou recharger les serveurs MCP) : les outils apparaissent sous le nom `structurb`.
+`python -m structurb.serveur_mcp` (dépendance facultative `pip install ".[mcp]"`, SDK `mcp` 2.x) expose le moteur
+en MCP, transport stdio : catalogue, stations, dimensionnement, fichiers `.urb`, note HTML et coupe DXF.
+Installation, déclaration dans Claude Code, Claude Desktop et Antigravity, liste des outils et structure commune aux
+portages du CEREMA : voir [docs/mcp.md](docs/mcp.md).
 
 ## Signature
 
