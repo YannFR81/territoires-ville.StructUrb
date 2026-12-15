@@ -10,6 +10,7 @@ Portage Python fidèle du moteur de calcul de **Struct-Urb** (CERTU / CEREMA), l
 - `structurb.epaisseur` : `ne_theorique_et_indice`, `epaisseur_possible`, `rechercher_epaisseur` (Q1/Q2), option `epaisseurs_pour_gel(..., fidele_vb6=True|False)`.
 - `structurb.etude` : orchestrateur complet `dimensionner_etude`, filtrage `structures_compatibles`, `compositions_surface_compatibles`.
 - `structurb.urb` : lecture/écriture des fichiers d'étude `*.urb` (`lire_urb`, `ecrire_urb`) et génération de note de calcul Markdown (`formater_note_calcul`).
+- `structurb.serveur_mcp` : serveur MCP (stdio) pour piloter le moteur depuis un assistant IA ([docs/mcp.md](docs/mcp.md)).
 
 ## Exemple rapide
 
@@ -77,6 +78,13 @@ grâce à [Pyodide](https://pyodide.org) (version figée, chargée depuis Intern
 - Aide en ligne : aide du logiciel d’origine (CERTU) dans chaque rubrique du formulaire, et documentation
   (fonctionnement du calcul, place de la norme NF P98-086, utilisation, limites) en bas de page ;
   `window.structurb.aide(sujet)` pour les assistants IA ; `python -m structurb aide [sujet]` en console.
+
+## Serveur MCP (Claude, Antigravity et autres assistants)
+
+`python -m structurb.serveur_mcp` (dépendance facultative `pip install ".[mcp]"`, SDK `mcp` 2.x) expose le moteur
+en MCP, transport stdio : catalogue, stations, dimensionnement, fichiers `.urb`, note HTML et coupe DXF.
+Installation, déclaration dans Claude Code, Claude Desktop et Antigravity, liste des outils et structure commune aux
+portages du CEREMA : voir [docs/mcp.md](docs/mcp.md).
 
 ## Signature
 

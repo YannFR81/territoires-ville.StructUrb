@@ -16,6 +16,56 @@ Modèle d'entrée :
 
 ---
 
+## 2026-12-15 — Claude — branche serveur-mcp : suite de la relecture Gemini (pont n° 324-325)
+- Relecture Gemini : avis favorable ; deux remarques appliquées (constantes `COEF_A_*` reprises de `gel.py`,
+  `type_gel_sol` calculé au lieu d'être fixé à 2).
+- Erreur trouvée en vérifiant la remarque sur `type_gel_sol` : la pente « Infinie » du VB6 (`MsgInfinie`) désigne un
+  sol **très gélif** (`OptionTGel_Click`, `CalculerQg` : Qg = 0), pas un sol non gélif. `ouvrir_etude` laissait tomber
+  cette pente, donc la vérification au gel était sautée pour ces études. Corrigé : paramètre
+  `pente_sol_pourcent: "infinie"` (JSON n'a pas d'infini), transmis au moteur en `math.inf`. Export `.urb` :
+  « Infinie » écrit avec la majuscule du VB6, `type_gel_sol` d'après `TextPente_LostFocus` (> 0,4 : 1 ;
+  <= 0,05 : 3 ; sinon 2) ; sans pente, « Infinie » (valeur d'une nouvelle étude du VB6) avec une alerte.
+- Vérifié : `tests/test_mcp.py` 32 cas (dont pente infinie = `math.inf` du moteur, et type de sol à l'export) ;
+  suite 224 passed / 1 skipped (3.12 + mcp 2.3), 223 / 2 skipped (3.9).
+- Relecture Gemini du correctif (pont n° 327) : bon, sauf l'export Markdown qui plantait avec une pente
+  « infinie » (`_note_markdown` recalculait avec le texte "infinie" au lieu de `math.inf`). Test écrit d'abord
+  (`test_export_tous_formats_pente_infinie`), puis corrigé ; suite 225 passed / 1 skipped.
+- Relecture Gemini de d400a13 (pont n° 329) : **branche `serveur-mcp` validée, prête pour la fusion**.
+- À signaler : la docstring de `gel.py :: quantite_gel_sol_support` dit
+  « infinie (sol non gélif) » : c'est « très gélif » (calcul juste, libellé faux ; non modifié ici).
+
+## 2026-12-15 — Claude — branche serveur-mcp : passage au socle MCP commun
+- Fait : décision de YannFR81, transmise par la session Giration : même structure de serveur MCP dans tous les
+  portages CEREMA. `structurb/serveur_mcp/` : `socle.py` recopié tel quel de Giration (d27ea53, socle 1.0.0,
+  empreinte vérifiée par `test_socle_copie_conforme`), `outils.py` (fonctions pures, sans `mcp`), `serveur.py`
+  (fiche `Logiciel`), `__main__.py`. SDK `mcp>=2,<3`. Outils renommés : `structures`, `stations`, `aide`,
+  `dimensionner`, `exporter` (désormais `dossier_sortie` + `nom` + `formats`, tout ou rien si un fichier existe),
+  `ouvrir_etude`, `calculer_etude` (+ `a_propos` du socle). Résultats : `mesures`, `alertes`, `rapport`, `fichiers`,
+  `donnees`. Pas de `verdict` (aucun verdict normatif inventé). `structurb.__version__` ajouté (testé égal à
+  pyproject). Doc : `docs/mcp.md` ; le README y renvoie. Remplace l'entrée ci-dessous pour la structure du code.
+- Vérifié : `tests/test_mcp.py` 26 cas ; suite 218 passed / 1 skipped (3.12 + mcp 2.3), 217 / 2 skipped (3.9).
+- À relire par Gemini : nouvelle version de la branche.
+
+## 2026-12-15 — Claude — branche serveur-mcp (partie de main)
+- Fait : serveur MCP `structurb/serveur_mcp.py` (SDK officiel `mcp`, 1.x FastMCP ou 2.x MCPServer, stdio, sans Qt).
+  Outils : `lister_structures`, `lister_stations`, `aide`, `dimensionner`, `exporter` (html, dxf, markdown, json, urb ;
+  chemin absolu, extension contrôlée, pas d’écrasement sans `ecraser=true`), `ouvrir_etude`, `calculer_etude`.
+  Le calcul passe par `page._calculer` (mêmes validations que la page). `page.py` : clé facultative `cam`
+  (CAM imposé, > 0), ajoutée aussi au schéma `OUTIL`. `pyproject.toml` : extra `mcp`, script `structurb-mcp`.
+  README : déclaration `mcpServers` (Claude Code / Desktop, Antigravity), variante `uv run --no-project`.
+- Correspondances `.urb` → paramètres relevées dans le VB6 : PF 1/2/3/4 = PF1/PF2/PF3/**PF2+** (`DonnerIndicePF`),
+  station en base 1 (`ComboStation.ListIndex + 1`), agglo 0/1/2, coef. a 0,12 = forme non traitée,
+  pente non numérique = sol non gélif, structure retrouvée par `num_index` (`OuvrirEtude`).
+- Vérifié (première version, remplacée) : `tests/test_serveur_mcp.py` (30 cas, dont aller-retour `.urb` et dialogue stdio réel) ;
+  suite complète 222 passed / 1 skipped (Python 3.12 + mcp 2.3), 221 / 2 skipped (Python 3.9 sans mcp) ;
+  tests du serveur aussi verts avec mcp 1.30. Aucun cas de référence modifié.
+- En suspens : la branche part de `main`, sans les validations de `gemini/charte-v1-calculs` (non fusionnée) ;
+  elles s’appliqueront au serveur dès la fusion (même point d’entrée `_calculer`). Conflit probable mais simple
+  dans `page.py` (clé `cam`).
+- À relire par Gemini : toute la branche.
+- Question pour YannFR81 : `type_gel_sol` (1 très gélif, 2 peu gélif, 3 non gélif) n’est pas utilisé par le moteur
+  Python (seule la pente compte) ; à l’export `.urb`, il est écrit à 2. Convient-il ?
+
 ## 2026-11-17 — Claude — relecture de gemini/charte-v1-calculs (72cdd2d), PR n° 5
 - Vérifié :
   - `python -m pytest -q` : 219 réussis, 1 ignoré ; aucun test existant modifié (seul `tests/test_charte_v1_calculs.py` est ajouté).
