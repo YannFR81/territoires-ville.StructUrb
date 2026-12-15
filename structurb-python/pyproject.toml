@@ -12,6 +12,13 @@ authors = [
     { name = "YannFR81" },
 ]
 
+[project.optional-dependencies]
+# Serveur MCP (python -m structurb.serveur_mcp) : SDK officiel, Python 3.10 ou plus.
+mcp = ["mcp>=1.2; python_version >= '3.10'"]
+
+[project.scripts]
+structurb-mcp = "structurb.serveur_mcp:main"
+
 [tool.setuptools.package-data]
 structurb = ["assets/*"]
 

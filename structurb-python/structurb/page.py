@@ -56,6 +56,7 @@ OUTIL: Dict[str, Any] = {
             "croissance_pct": {"type": "integer", "minimum": 0, "maximum": 5, "default": 2},
             "duree_ans": {"type": "integer", "minimum": 1, "default": 20},
             "plate_forme": {"type": "string", "enum": list(PLATES_FORMES)},
+            "cam": {"type": "number", "exclusiveMinimum": 0, "description": "CAM imposé (sinon CAM préconisé)"},
             "station": {"type": "string", "description": "station météo (voir window.structurb.stations())"},
             "hiver": {"type": "string", "enum": list(HIVERS_REFERENCE), "default": "HRNE"},
             "taille_agglo": {"type": "string", "enum": list(_AGGLOS), "default": "petite"},
@@ -201,6 +202,7 @@ def _calculer(p: dict, dossier: Path) -> dict:
         croissance_pct=_entier(p, "croissance_pct", "Taux de croissance", defaut=2, mini=0, maxi=5),
         duree_ans=_entier(p, "duree_ans", "Durée de service", defaut=20, mini=1),
         plate_forme=pf,
+        cam=_reel(p, "cam", "CAM", mini=0),
         station=station,
         hiver=_choix(p, "hiver", "Hiver de référence", HIVERS_REFERENCE, defaut="HRNE"),
         taille_agglo=_choix(p, "taille_agglo", "Taille de l’agglomération", _AGGLOS, defaut="petite"),
@@ -211,6 +213,8 @@ def _calculer(p: dict, dossier: Path) -> dict:
         norme_2019=_booleen(p, "norme_2019", False),
         fidele_vb6=_booleen(p, "fidele_vb6", True),
     )
+    if params["cam"] is not None and params["cam"] <= 0:
+        raise _ErreurSaisie("CAM : valeur strictement positive attendue.")
     if params["trafic_initial_pl"] is None:
         raise _ErreurSaisie("Trafic initial obligatoire.")
     unite = _choix(p, "unite_dxf", "Unité du DXF", _UNITES, defaut="m")
