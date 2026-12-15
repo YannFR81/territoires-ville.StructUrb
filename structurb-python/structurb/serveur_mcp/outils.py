@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from ..epaisseur import PLATES_FORMES
-from ..gel import HIVERS_REFERENCE, STATIONS_METEO
+from ..gel import COEF_A_NON_TRAITEE, COEF_A_TRAITEE, HIVERS_REFERENCE, STATIONS_METEO
 from ..page import _AGGLOS, _calculer, _catalogues, _dossier, listes
 from ..trafic import TYPES_VOIE
 from ..urb import ENTETE_URB_V2, EtudeUrb, ecrire_urb, formater_note_calcul, lire_urb
@@ -29,9 +29,10 @@ FORMATS_PAR_DEFAUT = ("html", "dxf")
 # ``ModuleMain.bas :: MettreAjourOngletPlateForme``) — attention, 3 = PF3 et 4 = PF2+.
 _PF_DEPUIS_URB = {1: "PF1", 2: "PF2", 3: "PF3", 4: "PF2+"}
 _PF_VERS_URB = {v: k for k, v in _PF_DEPUIS_URB.items()}
-# ``ModuleMain.bas`` (OptionANT / OptionAT) : coefficient a = 0,12 pour une couche de forme non traitée.
-_COEF_A_NON_TRAITEE = 0.12
-_COEF_A_TRAITEE = 0.14
+# Pente « Infinie » du VB6 (``MsgUtilisateur.bas :: MsgInfinie``) : sol très gélif, Qg = 0 (``CalculerQg``).
+# Dans les paramètres JSON, elle s'écrit "infinie" (JSON n'a pas d'infini) ; le moteur reçoit ``math.inf``.
+PENTE_INFINIE = "infinie"
+_MSG_INFINIE_VB6 = "Infinie"
 
 
 # ---------------------------------------------------------------------------------------------------- catalogue
@@ -99,11 +100,22 @@ def _parametres(parametres: Any) -> dict:
     return dict(parametres)
 
 
+def _pente_infinie(v: Any) -> bool:
+    return (isinstance(v, str) and v.strip().lower() in (PENTE_INFINIE, "inf", "infini")) or \
+        (isinstance(v, float) and math.isinf(v) and v > 0)
+
+
 def _calcul(p: dict) -> dict:
+    infinie = _pente_infinie(p.get("pente_sol_pourcent"))
+    if infinie:
+        p = {**p, "pente_sol_pourcent": math.inf}
     try:
-        return _calculer(p, _dossier_catalogue())
+        r = _calculer(p, _dossier_catalogue())
     except (ValueError, KeyError) as e:
         raise ErreurOutil(str(e.args[0] if e.args else e)) from None
+    if infinie:
+        r["donnees"]["entrees"]["pente_sol_pourcent"] = PENTE_INFINIE
+    return r
 
 
 def _nb(n) -> str:
@@ -153,7 +165,8 @@ def dimensionner(parametres: dict) -> dict:
     pente du sol sont fournies. ``parametres`` (objet) : type_voie ; structure (abrégé, ex. « Pavés/GNT ») ou index
     (outil structures) ; trafic_initial_pl (PL/j) ; plate_forme (PF1, PF2, PF2+, PF3) ; facultatifs : croissance_pct
     (0 à 5), duree_ans, cam (sinon CAM préconisé), station (outil stations), hiver (HE, HRNE, HC), taille_agglo
-    (petite, moyenne, grande), indice_gel_perso, pente_sol_pourcent, epaisseur_non_gelive_cm, couche_forme_traitee,
+    (petite, moyenne, grande), indice_gel_perso, pente_sol_pourcent (nombre, ou "infinie" pour un sol très
+    gélif comme dans le VB6), epaisseur_non_gelive_cm, couche_forme_traitee,
     norme_2019 (méthode simplifiée NF P98-086, Kcr 0,7), fidele_vb6, titre, variante, date, unite_dxf (m, cm, mm).
     Rend mesures, alertes, compte rendu (rapport) et données complètes (JSON « structurb-note/1 »)."""
     return _synthese(_calcul(_parametres(parametres)))
@@ -197,7 +210,15 @@ def exporter(parametres: dict, dossier_sortie: str, nom: str = "etude", formats:
     html et dxf. Aucun fichier existant n'est remplacé sans ecraser=True (rien n'est écrit dans ce cas)."""
     p = _parametres(parametres)
     r = _calcul(p)
-    return {"fichiers": _ecrire(r, p, dossier_sortie, nom, formats, ecraser), **_synthese(r)}
+    return _avec_fichiers(r, _ecrire(r, p, dossier_sortie, nom, formats, ecraser))
+
+
+def _avec_fichiers(r: dict, fichiers: List[str]) -> dict:
+    res = {"fichiers": fichiers, **_synthese(r)}
+    if any(f.endswith(".urb") for f in fichiers) and r["donnees"]["entrees"].get("pente_sol_pourcent") is None:
+        res["alertes"].append({"niveau": "information", "message": "Pente du sol absente : le fichier .urb reçoit "
+                               "« Infinie » (sol très gélif), valeur d’une nouvelle étude dans le VB6."})
+    return res
 
 
 def _note_markdown(etude: EtudeUrb, donnees: dict) -> str:
@@ -227,8 +248,8 @@ def parametres_depuis_urb(etude: EtudeUrb) -> Dict[str, Any]:
     - plate-forme : 1 = PF1, 2 = PF2, 3 = PF3, 4 = PF2+ (``DonnerIndicePF``) ;
     - station : position dans la liste (base 1, ``ComboStation.ListIndex + 1``) ;
       taille d'agglomération : 0, 1, 2 = petite, moyenne, grande ;
-    - pente non numérique (« infinie ») : sol non gélif, pente absente ;
-    - coefficient a = 0,12 : couche de forme non traitée, sinon traitée.
+    - pente « Infinie » (``MsgInfinie``) : sol très gélif, Qg = 0 → ``"infinie"`` ;
+    - coefficient a = 0,12 : couche de forme non traitée, sinon traitée (``DonnerCoefA``).
     """
     from ..etude import structures_compatibles
 
@@ -250,7 +271,7 @@ def parametres_depuis_urb(etude: EtudeUrb) -> Dict[str, Any]:
         "hiver": etude.hiver,
         "taille_agglo": _AGGLOS[etude.taille_agglo] if 0 <= etude.taille_agglo <= 2 else None,
         "epaisseur_non_gelive_cm": float(etude.epaisseur_non_gelive),
-        "couche_forme_traitee": abs(float(etude.coef_a) - _COEF_A_NON_TRAITEE) > 1e-6,
+        "couche_forme_traitee": abs(float(etude.coef_a) - COEF_A_NON_TRAITEE) > 1e-6,
         "titre": etude.titre,
         "variante": etude.variante,
         "date": etude.date,
@@ -263,16 +284,29 @@ def parametres_depuis_urb(etude: EtudeUrb) -> Dict[str, Any]:
         p["cam"] = cam
     if 1 <= etude.indice_station <= len(STATIONS_METEO):
         p["station"] = STATIONS_METEO[etude.indice_station - 1].nom
-    pente = _nombre_urb(etude.pente_sol)
-    if pente is not None:
-        p["pente_sol_pourcent"] = pente
+    if _pente_infinie(etude.pente_sol):
+        p["pente_sol_pourcent"] = PENTE_INFINIE
+    else:
+        pente = _nombre_urb(etude.pente_sol)
+        if pente is not None:
+            p["pente_sol_pourcent"] = pente
     if etude.util_indice_gel_perso:
         p["indice_gel_perso"] = int(etude.indice_gel_perso)
     return {k: v for k, v in p.items() if v is not None}
 
 
+def _type_gel_sol(pente: Any) -> int:
+    """1 très gélif, 2 peu gélif, 3 non gélif, d'après la pente (``frmDocument.frm :: TextPente_LostFocus``)."""
+    if pente is None or _pente_infinie(pente) or float(pente) > 0.4:
+        return 1
+    return 3 if float(pente) <= 0.05 else 2
+
+
 def etude_urb_depuis_calcul(donnees: dict, p: dict) -> EtudeUrb:
-    """Étude ``.urb`` correspondant à un calcul (``ModuleFichier.bas :: EcrireDansFichier``)."""
+    """Étude ``.urb`` correspondant à un calcul (``ModuleFichier.bas :: EcrireDansFichier``).
+
+    Sans pente du sol, le fichier reçoit la valeur d'une nouvelle étude du VB6 : « Infinie » (sol très gélif,
+    ``frmDocument.frm`` l. 2661-2662), seule valeur non numérique que le VB6 sait relire."""
     cat, _ = _catalogues(str(_dossier_catalogue()))
     e = donnees["entrees"]
     station = e.get("station")
@@ -295,9 +329,9 @@ def etude_urb_depuis_calcul(donnees: dict, p: dict) -> EtudeUrb:
         hiver=e.get("hiver") or "HRNE",
         indice_station=next((i + 1 for i, st in enumerate(STATIONS_METEO) if st.nom == station), 1),
         taille_agglo=_AGGLOS.index(e.get("taille_agglo") or "petite"),
-        type_gel_sol=2,
-        pente_sol="infinie" if pente is None else f"{pente:g}",
-        coef_a=_COEF_A_TRAITEE if e.get("couche_forme_traitee") else _COEF_A_NON_TRAITEE,
+        type_gel_sol=_type_gel_sol(pente),
+        pente_sol=_MSG_INFINIE_VB6 if pente is None or _pente_infinie(pente) else f"{float(pente):g}",
+        coef_a=COEF_A_TRAITEE if e.get("couche_forme_traitee") else COEF_A_NON_TRAITEE,
         epaisseur_non_gelive=int(round(e.get("epaisseur_non_gelive_cm") or 0)),
         indice_gel_perso=int(indice_perso or 0),
         util_indice_gel_perso=1 if indice_perso is not None else 0,
@@ -330,7 +364,7 @@ def calculer_etude(chemin: str, dossier_sortie: str = "", formats: Optional[List
     params = parametres_depuis_urb(etude)
     r = _calcul(dict(params))
     fichiers = _ecrire(r, params, dossier_sortie, p.stem, formats, ecraser) if dossier_sortie else []
-    return {"chemin": str(p), "parametres": params, "fichiers": fichiers, **_synthese(r)}
+    return {"chemin": str(p), "parametres": params, **_avec_fichiers(r, fichiers)}
 
 
 OUTILS = [structures, stations, aide, dimensionner, exporter, ouvrir_etude, calculer_etude]

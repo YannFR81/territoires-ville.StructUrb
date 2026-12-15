@@ -16,6 +16,20 @@ Modèle d'entrée :
 
 ---
 
+## 2026-12-15 — Claude — branche serveur-mcp : suite de la relecture Gemini (pont n° 324-325)
+- Relecture Gemini : avis favorable ; deux remarques appliquées (constantes `COEF_A_*` reprises de `gel.py`,
+  `type_gel_sol` calculé au lieu d'être fixé à 2).
+- Erreur trouvée en vérifiant la remarque sur `type_gel_sol` : la pente « Infinie » du VB6 (`MsgInfinie`) désigne un
+  sol **très gélif** (`OptionTGel_Click`, `CalculerQg` : Qg = 0), pas un sol non gélif. `ouvrir_etude` laissait tomber
+  cette pente, donc la vérification au gel était sautée pour ces études. Corrigé : paramètre
+  `pente_sol_pourcent: "infinie"` (JSON n'a pas d'infini), transmis au moteur en `math.inf`. Export `.urb` :
+  « Infinie » écrit avec la majuscule du VB6, `type_gel_sol` d'après `TextPente_LostFocus` (> 0,4 : 1 ;
+  <= 0,05 : 3 ; sinon 2) ; sans pente, « Infinie » (valeur d'une nouvelle étude du VB6) avec une alerte.
+- Vérifié : `tests/test_mcp.py` 32 cas (dont pente infinie = `math.inf` du moteur, et type de sol à l'export) ;
+  suite 224 passed / 1 skipped (3.12 + mcp 2.3), 223 / 2 skipped (3.9).
+- À relire par Gemini : ce correctif. À signaler : la docstring de `gel.py :: quantite_gel_sol_support` dit
+  « infinie (sol non gélif) » : c'est « très gélif » (calcul juste, libellé faux ; non modifié ici).
+
 ## 2026-12-15 — Claude — branche serveur-mcp : passage au socle MCP commun
 - Fait : décision de YannFR81, transmise par la session Giration : même structure de serveur MCP dans tous les
   portages CEREMA. `structurb/serveur_mcp/` : `socle.py` recopié tel quel de Giration (d27ea53, socle 1.0.0,

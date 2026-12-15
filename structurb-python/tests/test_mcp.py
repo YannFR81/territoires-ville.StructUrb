@@ -178,7 +178,8 @@ def test_aller_retour_urb(tmp_path):
 
 
 def test_ouvrir_etude_correspondances_vb6(tmp_path):
-    """Indices du VB6 : PF 4 = PF2+, station en base 1, agglo 2 = grande, pente « infinie », a = 0,14 traitée."""
+    """Indices du VB6 : PF 4 = PF2+, station en base 1, agglo 2 = grande, pente « Infinie » (très gélif),
+    a = 0,14 traitée."""
     from structurb.catalogue import ouvrir_fichier_structures
     from structurb.gel import STATIONS_METEO
 
@@ -188,16 +189,52 @@ def test_ouvrir_etude_correspondances_vb6(tmp_path):
     ecrire_urb(fichier, EtudeUrb(
         titre="Essai", type_voie="desserte", qualite="Q2", trafic_initial="25", duree_service=30,
         croissance_pct=1, num_index_structure=cat.structures[i].num_index, cam="0.2", indice_pf=4,
-        hiver="HC", indice_station=3, taille_agglo=2, pente_sol="infinie", coef_a=0.14,
+        hiver="HC", indice_station=3, taille_agglo=2, pente_sol="Infinie", coef_a=0.14,
         epaisseur_non_gelive=10, indice_gel_perso=150, util_indice_gel_perso=1,
     ))
     r = outils.ouvrir_etude(str(fichier))
     assert r["etude"]["qualite"] == "Q2"
     p = r["parametres"]
     assert p["index"] == i and p["plate_forme"] == "PF2+" and p["station"] == STATIONS_METEO[2].nom
-    assert p["taille_agglo"] == "grande" and p["hiver"] == "HC" and "pente_sol_pourcent" not in p
+    assert p["taille_agglo"] == "grande" and p["hiver"] == "HC" and p["pente_sol_pourcent"] == "infinie"
     assert p["couche_forme_traitee"] is True and p["epaisseur_non_gelive_cm"] == 10
     assert p["indice_gel_perso"] == 150 and p["cam"] == 0.2 and p["trafic_initial_pl"] == 25
+
+
+def test_pente_infinie_sol_tres_gelif():
+    """« infinie » = sol très gélif (MsgInfinie du VB6, Qg = 0) : le gel est vérifié comme avec math.inf."""
+    import math
+
+    from structurb.etude import dimensionner_etude
+    from structurb.page import _catalogues
+
+    r = outils.dimensionner({**PARAMS, "pente_sol_pourcent": "infinie"})
+    assert r["donnees"]["entrees"]["pente_sol_pourcent"] == "infinie"
+    json.dumps(r, allow_nan=False)
+    cat, mts = _catalogues(str(RACINE))
+    s = cat.structures[r["donnees"]["entrees"]["index"]]
+    attendu = dimensionner_etude(cat, mts, s, type_voie="desserte", trafic_initial_pl=12, croissance_pct=2,
+                                 duree_ans=20, plate_forme="PF2", station="Toulouse", taille_agglo="moyenne",
+                                 pente_sol_pourcent=math.inf)
+    assert r["mesures"]["indice_gel_admissible_q1"] == attendu.gel_q1.indice_gel_adm
+    assert r["mesures"]["indice_gel_admissible_q1"] < outils.dimensionner(PARAMS)["mesures"]["indice_gel_admissible_q1"]
+
+
+@pytest.mark.parametrize("pente, texte, type_sol", [
+    (0.5, "0.5", 1), (0.4, "0.4", 2), (0.05, "0.05", 3), ("infinie", "Infinie", 1), (None, "Infinie", 1),
+])
+def test_export_urb_pente_et_type_de_sol(tmp_path, pente, texte, type_sol):
+    """Type de sol d'après la pente (TextPente_LostFocus : > 0,4 très gélif, <= 0,05 non gélif) ; « Infinie »
+    écrit comme MsgInfinie, seule valeur non numérique que le VB6 relit."""
+    from structurb.urb import lire_urb
+
+    p = {**PARAMS, "pente_sol_pourcent": pente}
+    if pente is None:
+        del p["pente_sol_pourcent"]
+    r = outils.exporter(p, str(tmp_path), formats=["urb"])
+    e = lire_urb(r["fichiers"][0])
+    assert (e.pente_sol, e.type_gel_sol) == (texte, type_sol)
+    assert any("Infinie" in a["message"] for a in r["alertes"]) == (pente is None)
 
 
 def test_ouvrir_etude_erreurs(tmp_path):
