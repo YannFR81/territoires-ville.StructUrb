@@ -29,14 +29,15 @@ claude mcp add structurb -- C:\chemin\vers\python.exe -m structurb.serveur_mcp
   "mcpServers": {
     "structurb": {
       "command": "C:\\chemin\\vers\\python.exe",
-      "args": ["-m", "structurb.serveur_mcp"],
-      "cwd": "D:\\chemin\\vers\\territoires-ville.StructUrb\\structurb-python"
+      "args": ["-m", "structurb.serveur_mcp"]
     }
   }
 }
 ```
 
-`python.exe` est celui d’un environnement où Struct-Urb et `mcp` sont installés. Sans rien installer, avec
+`python.exe` est celui d’un environnement où Struct-Urb est installé avec `pip install -e ".[mcp]"` : le serveur
+se lance alors de n’importe quel dossier (tous les clients ne prennent pas en charge la clé `cwd`), et les catalogues
+sont trouvés à la racine du dépôt. Sans rien installer, avec
 [uv](https://docs.astral.sh/uv/) : `"command": "uv"` et
 `"args": ["run", "--no-project", "--python", "3.12", "--with", "mcp>=2,<3", "--directory",
 "D:\\chemin\\vers\\territoires-ville.StructUrb\\structurb-python", "python", "-m", "structurb.serveur_mcp"]`
